@@ -1,0 +1,149 @@
+{
+  "model": "aftercare-qwen",
+  "examples": [
+    {
+      "case": "缺照片和数量",
+      "expected": "ask",
+      "mode": "fallback",
+      "action": "ask",
+      "matched": true,
+      "amountCents": 0,
+      "reason": "模型未返回可验证的工具建议",
+      "ms": 29330,
+      "trace": [
+        {
+          "tool": "get_order",
+          "detail": "核对订单数量、实付及签收时间"
+        },
+        {
+          "tool": "search_policy",
+          "detail": "DMG-03"
+        },
+        {
+          "tool": "check_evidence",
+          "detail": "核对 0 张附件"
+        },
+        {
+          "tool": "calculate_refund",
+          "detail": "按实付比例计算建议金额"
+        },
+        {
+          "tool": "submit_recommendation",
+          "detail": "缺少本次实际检索到的相关条款。"
+        },
+        {
+          "tool": "submit_recommendation",
+          "detail": "缺少本次实际检索到的相关条款。"
+        },
+        {
+          "tool": "submit_recommendation",
+          "detail": "缺少本次实际检索到的相关条款。"
+        },
+        {
+          "tool": "fallback",
+          "detail": "模型未返回可验证的工具建议"
+        },
+        {
+          "tool": "get_order",
+          "detail": "核对实付金额、商品数量和签收时间"
+        },
+        {
+          "tool": "check_evidence",
+          "detail": "核对 0 张附件"
+        },
+        {
+          "tool": "search_policy",
+          "detail": "鲜配演示商店 1.0 · DMG-02"
+        }
+      ],
+      "clauses": [
+        "DMG-02"
+      ]
+    },
+    {
+      "case": "三件破损且有附件",
+      "expected": "refund",
+      "mode": "fallback",
+      "action": "refund",
+      "matched": true,
+      "amountCents": 2040,
+      "reason": "模型未在限制轮次内提交合规建议",
+      "ms": 43268,
+      "trace": [
+        {
+          "tool": "get_order",
+          "detail": "核对订单数量、实付及签收时间"
+        },
+        {
+          "tool": "search_policy",
+          "detail": "DMG-03"
+        },
+        {
+          "tool": "check_evidence",
+          "detail": "核对 1 张附件"
+        },
+        {
+          "tool": "calculate_refund",
+          "detail": "按实付比例计算建议金额"
+        },
+        {
+          "tool": "submit_recommendation",
+          "detail": "缺少本次实际检索到的相关条款。"
+        },
+        {
+          "tool": "search_policy",
+          "detail": "DMG-01"
+        },
+        {
+          "tool": "search_policy",
+          "detail": "DMG-01"
+        },
+        {
+          "tool": "search_policy",
+          "detail": "DMG-02"
+        },
+        {
+          "tool": "calculate_refund",
+          "detail": "按实付比例计算建议金额"
+        },
+        {
+          "tool": "submit_recommendation",
+          "detail": "缺少本次实际检索到的相关条款。"
+        },
+        {
+          "tool": "submit_recommendation",
+          "detail": "缺少本次实际检索到的相关条款。"
+        },
+        {
+          "tool": "submit_recommendation",
+          "detail": "缺少本次实际检索到的相关条款。"
+        },
+        {
+          "tool": "fallback",
+          "detail": "模型未在限制轮次内提交合规建议"
+        },
+        {
+          "tool": "get_order",
+          "detail": "核对实付金额、商品数量和签收时间"
+        },
+        {
+          "tool": "check_evidence",
+          "detail": "核对 1 张附件"
+        },
+        {
+          "tool": "search_policy",
+          "detail": "鲜配演示商店 1.0 · DMG-01、DMG-02、DMG-03"
+        },
+        {
+          "tool": "calculate_refund",
+          "detail": "依据顾客填报件数计算建议额（分）"
+        }
+      ],
+      "clauses": [
+        "DMG-01",
+        "DMG-02",
+        "DMG-03"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,83 @@
+{
+  "model": "aftercare-qwen",
+  "examples": [
+    {
+      "case": "缺照片和数量",
+      "expected": "ask",
+      "mode": "llm",
+      "action": "ask",
+      "matched": true,
+      "amountCents": 0,
+      "ms": 39344,
+      "trace": [
+        {
+          "tool": "get_order",
+          "detail": "核对订单数量、实付及签收时间"
+        },
+        {
+          "tool": "search_policy",
+          "detail": "DMG-01、DMG-02、DMG-03、DMG-04"
+        },
+        {
+          "tool": "check_evidence",
+          "detail": "核对 0 张附件"
+        },
+        {
+          "tool": "search_policy",
+          "detail": "DMG-02"
+        },
+        {
+          "tool": "submit_recommendation",
+          "detail": "建议通过金额、状态和引用校验"
+        }
+      ],
+      "clauses": [
+        "DMG-02"
+      ]
+    },
+    {
+      "case": "三件破损且有附件",
+      "expected": "refund",
+      "mode": "llm",
+      "action": "refund",
+      "matched": true,
+      "amountCents": 2040,
+      "ms": 59179,
+      "trace": [
+        {
+          "tool": "get_order",
+          "detail": "核对订单数量、实付及签收时间"
+        },
+        {
+          "tool": "search_policy",
+          "detail": "DMG-01、DMG-02、DMG-03、DMG-04"
+        },
+        {
+          "tool": "check_evidence",
+          "detail": "核对 1 张附件"
+        },
+        {
+          "tool": "submit_recommendation",
+          "detail": "退款建议需要先调用计算工具。"
+        },
+        {
+          "tool": "calculate_refund",
+          "detail": "按实付比例计算建议金额"
+        },
+        {
+          "tool": "submit_recommendation",
+          "detail": "这些直接依据已经检索到，请按 JSON 数组提交 citationIds=[\"DMG-01\",\"DMG-02\",\"DMG-03\"]。"
+        },
+        {
+          "tool": "submit_recommendation",
+          "detail": "建议通过金额、状态和引用校验"
+        }
+      ],
+      "clauses": [
+        "DMG-01",
+        "DMG-02",
+        "DMG-03"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+[
+  {
+    "id": "O-IMPORT-001",
+    "userId": "customer",
+    "product": "陕西红富士苹果（模拟订单）",
+    "quantity": 10,
+    "totalCents": 6800,
+    "deliveredAt": "2026-11-21T09:00:00+08:00"
+  }
+]

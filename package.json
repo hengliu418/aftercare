@@ -1,0 +1,16 @@
+{
+  "name": "aftercare-workbench",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "基于大语言模型智能体的电商售后工单处理平台",
+  "engines": { "node": ">=24.0.0" },
+  "scripts": {
+    "start:local": "node --env-file-if-exists=.env scripts/start-local.mjs",
+    "start": "node --env-file-if-exists=.env server.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "test:browser": "node scripts/browser-check.mjs"
+  },
+  "dependencies": { "jpeg-js": "0.4.4", "pngjs": "7.0.0" },
+  "devDependencies": { "playwright-core": "1.58.2" }
+}

@@ -1,0 +1,35 @@
+services:
+  app:
+    build: .
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 3210
+      DATA_DIR: /app/data
+      CUSTOMER_PASSWORD: ${CUSTOMER_PASSWORD:?set CUSTOMER_PASSWORD}
+      CUSTOMER2_PASSWORD: ${CUSTOMER2_PASSWORD:?set CUSTOMER2_PASSWORD}
+      MERCHANT_PASSWORD: ${MERCHANT_PASSWORD:?set MERCHANT_PASSWORD}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_TIMEOUT_MS: ${LLM_TIMEOUT_MS:-90000}
+    volumes:
+      - cases:/app/data
+    restart: unless-stopped
+  web:
+    image: caddy:2-alpine
+    environment:
+      SITE_DOMAIN: ${SITE_DOMAIN:?set SITE_DOMAIN}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certs:/data
+      - caddy_config:/config
+    depends_on: [app]
+    restart: unless-stopped
+volumes:
+  cases:
+  certs:
+  caddy_config:

@@ -1,0 +1,60 @@
+# 回单 · 电商售后工单处理平台
+
+本科毕设《基于大语言模型智能体的电商售后工单处理平台设计与实现》。顾客提交到货破损申请，助手检查订单和材料、引用店规、提出建议，商家核定处理结果，顾客确认结案。
+
+![商家工单队列](docs/screenshots/merchant-queue.png)
+
+## 本地运行
+
+安装 Node.js 24，在本目录执行以下命令。
+
+```shell
+npm ci
+npm start
+```
+
+便携 ZIP 已附生产运行所需的两个解码库，装有 Node.js 24 时，解压后可直接执行 node server.mjs。开发、重跑浏览器测试时仍使用 npm ci 安装含测试工具的完整依赖。
+
+打开 [本机工作台](http://127.0.0.1:3210)。登录页提供“顾客体验”和“商家体验”。可用两个浏览器窗口（其中一个使用无痕模式）分别登录，演示同一张工单。默认数据库保存在 data 目录，重启后保留。
+
+在本次交付的 Windows 工作区可使用 **npm run start:local**，启动脚本会使用已下载的本地 Qwen，优先选择独立显卡。便携源码包默认不包含数 GB 的模型与训练数据缓存。
+
+|演示身份|账号|演示密码|
+|---|---|---|
+|顾客|customer|DemoBuyer2026!|
+|商家|merchant|DemoShop2026!|
+|第二位顾客|customer2|DemoSecond2026!|
+
+首次体验可在“我的订单”生成新的演示订单，提交“苹果到货后发现碰伤，希望退还部分货款”，数量与照片先留空。在助手追问后补 3 件和一张照片，商家核对 20.40 元建议，顾客确认结果。fixtures/sample-evidence.png 是用于演示上传的示意图。实际审核需查看顾客提交的原图。
+
+## 运行方式
+
+- **规则演示**。未配置模型时，系统从店规、材料和订单计算建议，界面显示“规则演示”。这条路径可在无网络的课堂演示。
+- **真实模型**。复制 .env.example 为 .env，设置 LLM_BASE_URL 和 LLM_MODEL；云服务通常还需要 LLM_API_KEY。本机已准备的 Qwen 和 llama.cpp 可按部署文档启动。模型自行选择工具，建议必须通过规则、引用和金额检查。故障时界面显示“规则回退”。
+- **视觉辅助**。服务端直接加载 vision/weights.json 对上传图片做清晰度初筛；训练不是运行应用的前置条件。
+
+## 交付物
+
+|希望查看的内容|入口|
+|---|---|
+|方案、状态机和范围|[需求与设计](docs/需求与设计.md)|
+|开题、实验设计与答辩讲解|[开题与答辩](docs/开题与答辩.md)|
+|验证结果、迭代记录与局限|[验收报告](docs/验收报告.md)|
+|启动、外部模型、HTTPS 与数据卷|[部署与运维](docs/部署与运维.md)|
+|接口、订单导入和状态约束|[接口说明](docs/API.md)|
+|模型接入与政策对照实验|[工单评测](evaluation/README.md)|
+|图片数据集、训练和复现|[视觉实验](vision/README.md)|
+
+## 重跑验证
+
+```shell
+npm test
+npm run test:browser
+node evaluation/evaluate.mjs --report
+```
+
+浏览器测试需要 Chrome 或 Chromium。可用 BROWSER_PATH 指向本机可执行文件。执行 node scripts/browser-check.mjs --screenshots 可更新三张演示截图。测试使用临时数据库和固定规则，真实模型验证单独执行 node --env-file-if-exists=.env evaluation/live-smoke.mjs --report。
+
+## 代码入口
+
+public/ 是中文响应式工作台；server.mjs 处理 HTTP、登录和权限；store.mjs 管理 SQLite 事务、会话和归属；workflow.mjs 实现工单状态转换；agent.mjs 编排工具调用；knowledge/ 存放项目自编版本化政策；vision/ 包含特征、训练程序、权重和推理。Dockerfile、compose.yaml 和 Caddyfile 用来部署支持持久化与 HTTPS 的单机实例。

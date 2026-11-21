@@ -1,0 +1,9 @@
+{
+  "samples": 159,
+  "tp": 89,
+  "fp": 7,
+  "tn": 46,
+  "fn": 17,
+  "uncertain": 30,
+  "unreadable": 0
+}
