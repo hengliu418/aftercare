@@ -19,6 +19,18 @@ npm start
 
 在本次交付的 Windows 工作区可使用 **npm run start:local**，启动脚本会使用已下载的本地 Qwen，优先选择独立显卡。便携源码包默认不包含数 GB 的模型与训练数据缓存。
 
+### 边改边看
+
+在项目目录执行 `npm run dev`（Windows PowerShell 也可用 `npm.cmd run dev`），打开 [开发工作台](http://127.0.0.1:5173)。首次使用源码时先执行 `npm ci` 安装开发依赖。终端按 Ctrl+C 退出。
+
+| 保存的文件 | 开发页的行为 |
+|---|---|
+| `public/style.css` | 新样式立即出现，已展开的弹窗、焦点和未提交的输入保留 |
+| `public/*.js` 或 `public/index.html` | 浏览器自动刷新页面，未提交的输入可能丢失 |
+| `agent.mjs`、`workflow.mjs` 等后端模块 | 自动重新载入网站服务，Qwen 继续运行。新建工单或补料可验证新逻辑，已有分析保留原记录 |
+
+开发模式使用 `data/dev/` 和独立登录 Cookie，可与 3210 端口的演示工作台同时运行。两者都可复用已经启动的本机 Qwen。若需使用其他开发端口，可设置 `DEV_PORT`。运行 `npm run test:dev` 会在临时项目副本里实际修改文件，用 Chrome 验证这些行为。
+
 |演示身份|账号|演示密码|
 |---|---|---|
 |顾客|customer|DemoBuyer2026!|

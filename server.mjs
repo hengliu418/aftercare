@@ -9,8 +9,6 @@ import { ApiError, check, createTicket, getTicket, changeTicket, seedSamples } f
 const publicDir=fileURLToPath(new URL('./public/',import.meta.url));
 const defaultData=fileURLToPath(new URL('./data/',import.meta.url));
 const mime={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.png':'image/png','.svg':'image/svg+xml','.ico':'image/x-icon','.woff2':'font/woff2'};
-const cookieFor=(value,secure,maxAge=43200)=>'aftercare_sid='+value+'; Path=/; HttpOnly; SameSite=Lax; Max-Age='+maxAge+(secure?'; Secure':'');
-const sessionToken=req=>(req.headers.cookie||'').split(';').map(v=>v.trim()).find(v=>v.startsWith('aftercare_sid='))?.slice('aftercare_sid='.length)||'';
 const json=(res,code,body)=>{res.writeHead(code,{'content-type':'application/json; charset=utf-8','cache-control':'no-store'});res.end(JSON.stringify(body));};
 
 async function readJSON(req) {
@@ -28,10 +26,13 @@ async function readJSON(req) {
   return result;
 }
 
-export async function startServer(options={}) {
+export async function createApp(options={}) {
   const deployed=process.env.NODE_ENV==='production';
   const demo=!deployed && (options.demo??process.env.DEMO_MODE!=='0');
   const secure=options.secureCookie??(process.env.COOKIE_SECURE==='1' || deployed);
+  const cookiePrefix=(options.cookieName??'aftercare_sid')+'=';
+  const cookieFor=(value,secure,maxAge=43200)=>cookiePrefix+value+'; Path=/; HttpOnly; SameSite=Lax; Max-Age='+maxAge+(secure?'; Secure':'');
+  const sessionToken=req=>(req.headers.cookie||'').split(';').map(v=>v.trim()).find(v=>v.startsWith(cookiePrefix))?.slice(cookiePrefix.length)||'';
   const store=openStore(options.dataDir||process.env.DATA_DIR||defaultData,demo);
   try{if(demo) await seedSamples(store);}catch(err){store.close();throw err;}
   const loginAttempts=new Map();
@@ -42,7 +43,7 @@ export async function startServer(options={}) {
     locks.add(key);
     try {return await fn();} finally {locks.delete(key);}
   }
-  const server=http.createServer(async(req,res)=>{
+  async function handle(req,res){
     try {
       res.setHeader('X-Content-Type-Options','nosniff');
       res.setHeader('Referrer-Policy','same-origin');
@@ -139,13 +140,19 @@ export async function startServer(options={}) {
       if(!res.headersSent) json(res,err instanceof ApiError?err.status:500,{error:err instanceof ApiError?err.message:'服务暂时不可用，请稍后重试。'});
       else res.end();
     }
-  });
+  }
+  return {handle,close:store.close};
+}
+
+export async function startServer(options={}) {
+  const app=await createApp(options);
+  const server=http.createServer(app.handle);
   const port=options.port??Number(process.env.PORT||3210);
   const host=options.host??(process.env.HOST||'127.0.0.1');
   try {await new Promise((ok,fail)=>{server.once('error',fail);server.listen(port,host,ok);});}
-  catch(err){store.close();throw err;}
+  catch(err){app.close();throw err;}
   return {url:'http://'+(host.includes(':')?'['+host+']':host)+':'+server.address().port,
-    close:()=>new Promise((ok,fail)=>server.close(err=>{store.close();err?fail(err):ok();}))};
+    close:()=>new Promise((ok,fail)=>server.close(err=>{app.close();err?fail(err):ok();}))};
 }
 if(process.argv[1] && pathToFileURL(resolve(process.argv[1])).href===import.meta.url) {
   const app=await startServer();
