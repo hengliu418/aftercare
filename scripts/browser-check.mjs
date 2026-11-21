@@ -18,7 +18,7 @@ const knownBrowser=[process.env.BROWSER_PATH,'C:/Program Files/Google/Chrome/App
 let browser;
 const jsErrors=[];
 const shots = process.argv.includes('--screenshots');
-const pictureFolder = join(root,'docs','screenshots');
+const pictureFolder = process.env.SCREENSHOT_DIR || join(root,'docs','screenshots');
 try {
   browser=await chromium.launch({headless:true,...(knownBrowser?{executablePath:knownBrowser}:{})});
   const buyer=await browser.newPage({viewport:{width:390,height:844},locale:'zh-CN'});
@@ -34,6 +34,7 @@ try {
   await form.locator('[name=description]').fill('收到苹果后发现碰伤，希望退还破损部分的款项。');
   await form.getByRole('button',{name:'提交申请'}).click();
   await buyer.locator('[data-supplement]').waitFor();
+  await buyer.getByRole('heading',{name:'请补充申请材料'}).waitFor();
   if(live)assert.equal(await buyer.locator('.agent-block .mode').first().innerText(),'大模型智能体');
   assert.match(await buyer.locator('.question').innerText(),/照片|图片/);
   assert.equal(await buyer.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
@@ -59,9 +60,12 @@ try {
   await shop.locator('[data-decision]').click();
   form=shop.locator('#decision-form');
   await form.locator('[name=note]').fill('已核对订单、凭证及件数，同意部分退款方案。');
+  await form.locator('[name=amount]').fill('18.00');
   await form.getByRole('button',{name:'提交处理决定'}).click();
   await shop.getByRole('heading',{name:'商家处理结果'}).waitFor();
   await buyer.reload();
+  assert.match(await buyer.locator('.decision').innerText(),/核定退款金额[\s\S]*18\.00/);
+  assert.match(await buyer.locator('.agent-block .money-line').innerText(),/助手建议金额[\s\S]*20\.40/);
   await buyer.locator('[data-confirm]').click();
   await buyer.locator('#confirm-form').getByRole('button',{name:'确认结案'}).click();
   await buyer.locator('.timeline').getByText(/工单结案/).waitFor();

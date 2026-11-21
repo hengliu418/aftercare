@@ -33,21 +33,28 @@ export function details(t, user) {
   const a = t.analysis;
   const d = t.decision;
   const photos = t.evidence || [];
-  return `<button class="back" data-nav="tickets">${icon("back", 16)} 返回工单列表</button><div class="page-head case-head"><div><small>${e(t.id)}</small><h1>${e(t.order?.product || "到货破损申请")}</h1><p>${e(t.customerName)} 于 ${time(t.createdAt)} 提交</p></div>${statusChip(t.status)}</div>
-  <div class="case-grid"><div class="case-primary">
-  <section class="block"><h2>申请材料</h2><dl class="compact">${row("破损数量", t.damagedQuantity == null ? "待补充" : t.damagedQuantity + " 件")}</dl><p class="quote">${e(t.description)}</p>
+  const needsInfo = t.status === "needs_info";
+  const reviewing = t.status === "in_review";
+  const materials = `<section class="block"><h2>申请材料</h2><dl class="compact">${row("破损数量", t.damagedQuantity == null ? "待补充" : t.damagedQuantity + " 件")}</dl><p class="quote">${e(t.description)}</p>
   <h3>图片凭证 <small>${photos.length} 张</small></h3>${photoGrid(photos)}
-  ${customer && ["needs_info", "in_review"].includes(t.status) ? `<button data-supplement>${icon("upload", 15)} 补充材料</button>` : ""}</section>
-  <section class="block agent-block"><div class="section-title"><h2>助手核对意见</h2><span class="mode">${e(modeNames[a?.mode] || "尚无分析")}</span></div>
+  ${customer && reviewing ? '<button data-supplement>补充或更正材料</button>' : ""}</section>`;
+  const assistantHeading = needsInfo ? (customer ? "请补充申请材料" : "等待顾客补充材料")
+    : (d ? "审核前的助手意见" : "助手核对意见");
+  const action = customer && needsInfo ? `<button class="primary" data-supplement>${icon("upload", 15)} 补充材料</button>`
+    : !customer && (reviewing || needsInfo) ? `<button class="${reviewing ? "primary" : ""}" data-decision>填写复核决定 ${icon("arrow",15)}</button>` : "";
+  const assessment = `<section class="block agent-block"><div class="section-title"><h2>${assistantHeading}</h2><span class="mode">${e(modeNames[a?.mode] || "尚无分析")}</span></div>
   ${
     a
-      ? `<div class="analysis-body"><h3>${e(actionNames[a.recommendation] || "处理建议")}</h3><p>${e(a.summary)}</p>${a.recommendation === "refund" ? `<p class="money-line">建议退款 <strong>${money(a.amountCents)}</strong></p>` : ""}
-  ${a.question ? `<p class="question"><b>待补信息</b>${e(a.question)}</p>` : ""}${a.mode === "fallback" && a.fallbackReason ? `<small>回退原因：${e(a.fallbackReason)}</small>` : ""}</div>
-  ${analysisEvidence(a)}`
+      ? `<div class="analysis-body">${needsInfo && a.question
+        ? `<p class="question">${e(a.question)}</p>`
+        : `<h3>${e(actionNames[a.recommendation] || "处理建议")}</h3><p>${e(a.summary)}</p>`}
+  ${a.recommendation === "refund" ? `<p class="money-line">助手建议金额 <strong>${money(a.amountCents)}</strong></p>` : ""}
+  ${a.mode === "fallback" && a.fallbackReason ? `<small>回退原因：${e(a.fallbackReason)}</small>` : ""}</div>`
       : '<p class="muted">暂无核对意见。</p>'
-  }${assessmentsHistory(t.assessments, photos)}</section>
-  ${d ? `<section class="block decision"><h2>商家处理结果</h2><dl>${row("处理决定", d.outcome === "approve" ? "同意退款" : "未通过") + row("核定退款", money(d.amountCents))}</dl><p class="quote">${e(d.note)}</p>${customer && t.status === "resolved" ? '<button class="primary" data-confirm>确认结果并结案</button>' : ""}</section>` : ""}
-  ${!customer && ["needs_info", "in_review"].includes(t.status) ? `<section class="block"><h2>商家复核</h2><p class="muted">核对材料后，向顾客反馈处理决定。</p><button class="primary" data-decision>填写复核决定 ${icon("arrow", 15)}</button></section>` : ""}
+  }${action}${a ? analysisEvidence(a) : ""}${assessmentsHistory(t.assessments, photos)}</section>`;
+  const decision = d ? `<section class="block decision"><h2>商家处理结果</h2><dl>${row("处理决定", d.outcome === "approve" ? "同意退款" : "未通过") + row("核定退款金额", money(d.amountCents))}</dl><p class="quote">${e(d.note)}</p>${customer && t.status === "resolved" ? '<button class="primary" data-confirm>确认结果并结案</button>' : ""}</section>` : "";
+  return `<button class="back" data-nav="tickets">${icon("back", 16)} 返回工单列表</button><div class="page-head case-head"><div><small>${e(t.id)}</small><h1>${e(t.order?.product || "到货破损申请")}</h1><p>${e(t.customerName)} 于 ${time(t.createdAt)} 提交</p></div>${statusChip(t.status)}</div>
+  <div class="case-grid"><div class="case-primary">${decision}${needsInfo || (customer && reviewing) ? assessment + materials : materials + assessment}
   </div><aside class="case-side"><section class="block"><h2>订单信息</h2><dl>${row("订单号", t.orderId) + row("购买数量", (t.order?.quantity ?? "—") + " 件") + row("实付金额", money(t.order?.totalCents)) + row("送达时间", time(t.order?.deliveredAt))}</dl></section>
   <section class="block"><h2>处理记录</h2><ol class="timeline">${(t.events || []).map((v) => `<li><time>${time(v.at)}</time><b>${e(v.actor)}</b><p>${e(v.text)}</p></li>`).join("") || "<li>暂无记录</li>"}</ol></section></aside></div>`;
 }
