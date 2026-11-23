@@ -72,27 +72,27 @@ async function analyze(ticket,order,opts,materialVersion=ticket.version) {
   });
   ticket.events.push(event(at,'售后助手',ticket.status==='needs_info'?'发起补料请求':'提交处理建议，等待商家复核'));
 }
-function persist(store,ticket,photos,version) {
-  check(store.transaction(()=>store.save(ticket,photos,version)),409,'工单或订单状态已更新，请刷新后重试。');
+async function persist(store,ticket,photos,version) {
+  check(await store.transaction(()=>store.save(ticket,photos,version)),409,'工单或订单状态已更新，请刷新后重试。');
   return store.ticket(ticket.id);
 }
 export async function createTicket(store,user,body) {
   check(user.role==='customer',403,'仅顾客可以提交工单。');
-  const order=store.order(text(body.orderId,'订单编号',1,80));
+  const order=await store.order(text(body.orderId,'订单编号',1,80));
   check(order && order.userId===user.id,404,'未找到订单。');
-  check(!store.forOrder(order.id),409,'该订单已经提交过工单。');
+  check(!(await store.forOrder(order.id)),409,'该订单已经提交过工单。');
   const photos=await decodePhotos(body.photos);
   const ticket=initial(order,body,photos);
   await analyze(ticket,order);
   return persist(store,ticket,photos,0);
 }
-export function getTicket(store,user,id) {
-  const ticket=store.ticket(id);
+export async function getTicket(store,user,id) {
+  const ticket=await store.ticket(id);
   check(ticket && (user.role==='merchant' || ticket.order.userId===user.id),404,'未找到工单。');
   return ticket;
 }
 export async function changeTicket(store,user,id,action,body) {
-  const ticket=getTicket(store,user,id);
+  const ticket=await getTicket(store,user,id);
   const role=action==='decision'?'merchant':'customer';
   check(user.role===role,403,'当前账号没有此操作权限。');
   check(Number.isInteger(body.version),400,'缺少有效的工单版本。');
@@ -133,11 +133,11 @@ export async function changeTicket(store,user,id,action,body) {
   return persist(store,ticket,photos,body.version);
 }
 export async function seedSamples(store) {
-  if(store.seeded()) return;
+  if(await store.seeded()) return;
   const bytes=await readFile(new URL('./fixtures/sample-evidence.png',import.meta.url));
   const samples=[];
   for(const [index,id] of ['O-1004','O-2001','O-2002'].entries()) {
-    const order=store.order(id);
+    const order=await store.order(id);
     const photos=index?[{id:makeId('PH'),name:'破损位置示意.png',mime:'image/png',bytes,quality:null}]:[];
     const at=new Date(Date.now()-(index+1)*3600000).toISOString();
     const ticket=initial(order,{description:index?'签收后开箱发现两颗苹果表面有明显压痕，申请部分退款。':'今天收到的苹果有磕伤，想申请部分退款。',damagedQuantity:index?2:null},photos,at);
@@ -153,10 +153,10 @@ export async function seedSamples(store) {
     }
     samples.push({ticket,photos});
   }
-  store.transaction(()=>{
-    if(store.seeded()) return;
-    for(const {ticket,photos} of samples) store.save(ticket,photos,0);
-    store.markSeeded();
+  await store.transaction(async()=>{
+    if(await store.seeded()) return;
+    for(const {ticket,photos} of samples) await store.save(ticket,photos,0);
+    await store.markSeeded();
   });
 }
 

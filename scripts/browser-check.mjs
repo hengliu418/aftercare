@@ -1,25 +1,26 @@
 import { chromium } from 'playwright-core';
-import { mkdtemp, mkdir } from 'node:fs/promises';
+import { mkdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import { startServer } from '../server.mjs';
+import { temporaryDatabase } from '../test-database.mjs';
 
 // External inference is strictly opt-in. All runs use an isolated database.
 const live=process.argv.includes('--live');
 if(live && !(process.env.LLM_BASE_URL && process.env.LLM_MODEL))throw Error('真实模式需要模型地址和名称');
 process.env.AGENT_MODE=live?'llm':'rules';
-const app = await startServer({dataDir:await mkdtemp(join(tmpdir(),'aftercare-browser-')),demo:true,port:0,secureCookie:false});
 const root=fileURLToPath(new URL('../',import.meta.url));
 const knownBrowser=[process.env.BROWSER_PATH,'C:/Program Files/Google/Chrome/Application/chrome.exe',
   'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe','/usr/bin/chromium','/usr/bin/google-chrome'].find(p=>p && existsSync(p));
-let browser;
+let browser, app;
+const temporary=await temporaryDatabase();
 const jsErrors=[];
 const shots = process.argv.includes('--screenshots');
 const pictureFolder = process.env.SCREENSHOT_DIR || join(root,'docs','screenshots');
 try {
+  app=await startServer({database:temporary.database,demo:true,port:0,secureCookie:false});
   browser=await chromium.launch({headless:true,...(knownBrowser?{executablePath:knownBrowser}:{})});
   const buyer=await browser.newPage({viewport:{width:390,height:844},locale:'zh-CN'});
   const shop=await browser.newPage({viewport:{width:1440,height:960},locale:'zh-CN'});
@@ -76,5 +77,6 @@ try {
   console.log('PASS · '+(live?'真实模型':'离线规则')+' · 390px 顾客与 1440px 商家独立会话，创建、追问、补图、20.40 元建议、人工复核、确认与刷新后结案；无前端异常。');
 } finally {
   await browser?.close();
-  await app.close();
+  await app?.close();
+  await temporary.close();
 }

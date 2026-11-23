@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { chromium } from 'playwright-core';
 import { startServer } from '../server.mjs';
+import { temporaryDatabase } from '../test-database.mjs';
 
 const execFile = promisify(execFileCallback);
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -22,13 +23,12 @@ Object.assign(process.env, {
   NODE_ENV: 'production',
   DEMO_MODE: '0',
   AGENT_MODE: 'rules',
-  DATA_DIR: join(workspace, 'store'),
   CUSTOMER_PASSWORD: secret(),
   CUSTOMER2_PASSWORD: secret(),
   MERCHANT_PASSWORD: secret(),
 });
 
-let app, proxy, browser;
+let app, proxy, browser, temporary;
 const pageErrors = [];
 const orderId = 'PRIVATE-ORDER-001';
 
@@ -83,6 +83,8 @@ async function login(base, username, password) {
 }
 
 try {
+  temporary=await temporaryDatabase();
+  process.env.MYSQL_DATABASE=temporary.database;
   await cli('create-customer.mjs', [newUser, '私有验收顾客'], { ...process.env, NEW_CUSTOMER_PASSWORD: newPassword });
   const batch = join(workspace, 'orders.json');
   await writeFile(batch, JSON.stringify([{ id: orderId, userId: newUser, product: '验收用苹果', quantity: 5, totalCents: 3000, deliveredAt: new Date().toISOString() }]));
@@ -130,5 +132,6 @@ try {
   await browser?.close();
   if (proxy) await new Promise(ok => proxy.close(ok));
   await app?.close();
+  await temporary?.close();
   await rm(workspace, {recursive: true, force: true});
 }

@@ -13,8 +13,11 @@ process.on('SIGINT',stop);
 process.on('SIGTERM',stop);
 try {
   await setupLocalModel();
-  if (!stopping) app=await startServer();
-  if (app) console.log('工作台已启动 '+app.url+'；按 Ctrl+C 结束本次服务。');
+  if (!stopping) {
+    app=await startServer();
+    if(stopping) await app.close();
+    else console.log('工作台已启动 '+app.url+'；按 Ctrl+C 结束本次服务。');
+  }
 } catch(err) {
   await stop();
   console.error(err.code==='EADDRINUSE'?'端口已被使用，请检查已有实例。':err.message);

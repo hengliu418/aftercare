@@ -1,11 +1,29 @@
 services:
+  db:
+    image: mysql:8.0
+    environment:
+      MYSQL_DATABASE: aftercare_private
+      MYSQL_USER: aftercare
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?set MYSQL_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set MYSQL_ROOT_PASSWORD}
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
   app:
     build: .
     environment:
       NODE_ENV: production
       HOST: 0.0.0.0
       PORT: 3210
-      DATA_DIR: /app/data
+      MYSQL_HOST: db
+      MYSQL_DATABASE: aftercare_private
+      MYSQL_USER: aftercare
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?set MYSQL_PASSWORD}
       CUSTOMER_PASSWORD: ${CUSTOMER_PASSWORD:?set CUSTOMER_PASSWORD}
       CUSTOMER2_PASSWORD: ${CUSTOMER2_PASSWORD:?set CUSTOMER2_PASSWORD}
       MERCHANT_PASSWORD: ${MERCHANT_PASSWORD:?set MERCHANT_PASSWORD}
@@ -13,8 +31,9 @@ services:
       LLM_MODEL: ${LLM_MODEL:-}
       LLM_API_KEY: ${LLM_API_KEY:-}
       LLM_TIMEOUT_MS: ${LLM_TIMEOUT_MS:-90000}
-    volumes:
-      - cases:/app/data
+    depends_on:
+      db:
+        condition: service_healthy
     restart: unless-stopped
   web:
     image: caddy:2-alpine
@@ -30,6 +49,6 @@ services:
     depends_on: [app]
     restart: unless-stopped
 volumes:
-  cases:
+  mysql_data:
   certs:
   caddy_config:

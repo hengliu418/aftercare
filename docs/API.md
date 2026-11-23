@@ -41,7 +41,7 @@ ticket.analysis 为最近一次助手建议。ticket.assessments 按处理顺序
 
 ## 私有模式的订单数据
 
-私有模式启动时创建顾客 customer、customer2 和商家 merchant，口令来自环境变量，初始订单为空。将订单准备为 UTF-8 JSON 数组，示例见 examples/orders.json。使用与服务器相同的环境和 DATA_DIR 执行以下命令。
+私有模式启动时创建顾客 customer、customer2 和商家 merchant，口令来自环境变量，初始订单为空。将订单准备为 UTF-8 JSON 数组，示例见 examples/orders.json。使用与服务器相同的MySQL 连接设置和 MYSQL_DATABASE 执行以下命令。
 
 如果订单属于其他顾客，管理员可先通过环境变量 NEW_CUSTOMER_PASSWORD 提供独立口令，再执行 `node --env-file-if-exists=.env scripts/create-customer.mjs buyer_42 小林`。成功后从当前环境移除 NEW_CUSTOMER_PASSWORD。新增账号可以在同一登录页面使用。开通操作不会覆盖已有身份。
 
@@ -49,9 +49,9 @@ ticket.analysis 为最近一次助手建议。ticket.assessments 按处理顺序
 node --env-file-if-exists=.env scripts/import-orders.mjs examples/orders.json
 ```
 
-将示例签收时间换成实际签收时间后再作为新订单导入。相同订单重复导入会跳过，已有订单发生字段冲突时整批回滚。不能重写归属、价格或已有关联工单的订单。订单名称、数量、金额及顾客归属均在服务端校验。演示和私有模式使用不同的数据目录，口令轮换会撤销该账号现有会话。
+将示例签收时间换成实际签收时间后再作为新订单导入。相同订单重复导入会跳过，已有订单发生字段冲突时整批回滚。不能重写归属、价格或已有关联工单的订单。订单名称、数量、金额及顾客归属均在服务端校验。演示和私有模式使用不同的 MySQL 库，口令轮换会撤销该账号现有会话。
 
 ## 重跑私有部署验收
 
-安装开发依赖后运行 `node scripts/private-smoke.mjs`。需要 OpenSSL 和本机 Chrome 或 Chromium；可通过 OPENSSL_PATH 与 BROWSER_PATH 指定它们的位置。脚本建立临时数据库和仅监听回环地址的 HTTPS 代理，校验会话、账号开通、订单导入、工单申报、商家查看与跨顾客隔离，然后清理临时证书和文件。本次验收覆盖本地私有部署路径，Docker 容器运行与公网证书另行验证。
+安装开发依赖后运行 `node --env-file-if-exists=.env scripts/private-smoke.mjs`。需要 OpenSSL 和本机 Chrome 或 Chromium；可通过 OPENSSL_PATH 与 BROWSER_PATH 指定它们的位置。脚本建立临时数据库和仅监听回环地址的 HTTPS 代理，校验会话、账号开通、订单导入、工单申报、商家查看与跨顾客隔离，然后清理临时证书和文件。本次验收覆盖本地私有部署路径，Docker 容器运行与公网证书另行验证。
 

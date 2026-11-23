@@ -19,7 +19,11 @@ export default defineConfig(() => {
     plugins: [{
       name: 'aftercare-local-api',
       async configureServer(server) {
-        app = await createApp({dataDir,demo:true,secureCookie:false,cookieName:'aftercare_dev_sid'});
+        const database=process.env.MYSQL_DEV_DATABASE || 'aftercare_dev';
+        if(database.toLowerCase()===(process.env.MYSQL_DATABASE || 'aftercare_demo').toLowerCase()) {
+          throw Error('开发库 MYSQL_DEV_DATABASE 与演示库 MYSQL_DATABASE 须使用不同的库名。');
+        }
+        app = await createApp({dataDir,database,demo:true,secureCookie:false,cookieName:'aftercare_dev_sid'});
         server.middlewares.use((req,res,next) => {
           if (!req.url?.startsWith('/api/')) return next();
           const request = app.handle(req,res);
@@ -29,7 +33,7 @@ export default defineConfig(() => {
       },
       async buildEnd() {
         await Promise.allSettled(active);
-        app?.close();
+        await app?.close();
       },
     }],
   };

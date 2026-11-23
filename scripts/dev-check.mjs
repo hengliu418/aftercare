@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { once } from 'node:events';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium } from 'playwright-core';
+import { temporaryDatabase } from '../test-database.mjs';
 
 const root=join(import.meta.dirname,'..');
 const pkg=JSON.parse(await readFile(join(root,'package.json'),'utf8'));
@@ -14,12 +15,13 @@ assert.ok(pkg.scripts.dev, '项目需要提供 npm run dev');
 const cache=join(root,'.cache');
 await mkdir(cache,{recursive:true});
 const dir=await mkdtemp(join(cache,'dev-check-'));
-let child, browser, exited;
+let child, browser, exited, temporary;
 try {
-  for(const path of ['package.json','public','scripts','server.mjs','agent.mjs','workflow.mjs','store.mjs','fixtures','vision','knowledge'])
+  temporary=await temporaryDatabase();
+  for(const path of ['package.json','public','scripts','server.mjs','agent.mjs','workflow.mjs','store.mjs','mysql.mjs','fixtures','vision','knowledge'])
     await cp(join(root,path),join(dir,path),{recursive:true});
-  const env={...process.env,AGENT_MODE:'rules',NODE_ENV:'development',DEV_PORT:'0',DEMO_MODE:'1'};
-  child=fork(join(dir,'scripts/dev.mjs'),[],{cwd:dir,env,silent:true});
+  const env={...process.env,MYSQL_DEV_DATABASE:temporary.database,AGENT_MODE:'rules',NODE_ENV:'development',DEV_PORT:'0',DEMO_MODE:'1'};
+  child=fork(join(dir,'scripts/dev.mjs'),[],{cwd:dir,env,execArgv:[],silent:true});
   exited=once(child,'exit');
   let log='';
   for(const stream of [child.stdout,child.stderr])stream.on('data',s=>{log+=s.toString()});
@@ -73,5 +75,6 @@ try {
 } finally {
   await browser?.close();
   if(child && child.exitCode===null && child.signalCode===null){child.kill();await exited;}
+  await temporary?.close();
   await rm(dir,{recursive:true,force:true,maxRetries:4,retryDelay:250});
 }

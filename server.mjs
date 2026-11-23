@@ -33,8 +33,9 @@ export async function createApp(options={}) {
   const cookiePrefix=(options.cookieName??'aftercare_sid')+'=';
   const cookieFor=(value,secure,maxAge=43200)=>cookiePrefix+value+'; Path=/; HttpOnly; SameSite=Lax; Max-Age='+maxAge+(secure?'; Secure':'');
   const sessionToken=req=>(req.headers.cookie||'').split(';').map(v=>v.trim()).find(v=>v.startsWith(cookiePrefix))?.slice(cookiePrefix.length)||'';
-  const store=openStore(options.dataDir||process.env.DATA_DIR||defaultData,demo);
-  try{if(demo) await seedSamples(store);}catch(err){store.close();throw err;}
+  const config=options.database ? {...process.env,MYSQL_DATABASE:options.database} : process.env;
+  const store=await openStore(options.dataDir||process.env.DATA_DIR||defaultData,demo,config);
+  try{if(demo) await seedSamples(store);}catch(err){await store.close();throw err;}
   const loginAttempts=new Map();
   const maxRateLimitEntries=4096;
   const locks=new Set();
@@ -74,7 +75,7 @@ export async function createApp(options={}) {
         const body=await readJSON(req);
         check(typeof body.username==='string' && body.username.length<=100 && typeof body.password==='string' && body.password.length<=256,400,'账号或口令格式无效。');
         const peer=req.socket.remoteAddress||'local';
-        const account=store.user(body.username)?.id??'<unknown>';
+        const account=(await store.user(body.username))?.id??'<unknown>';
         // Unknown account names share a bucket; user-supplied forwarding headers do not select it.
         const bucket=peer+'|'+account;
         const current=Date.now();
@@ -84,35 +85,33 @@ export async function createApp(options={}) {
           attempts=undefined;
         }
         check(!attempts || attempts.count<25,429,'尝试过于频繁，请稍后再试。');
-        const user=store.verify(body.username,body.password);
-        if(!user){
-          if(!attempts){
-            if(loginAttempts.size>=maxRateLimitEntries) loginAttempts.delete(loginAttempts.keys().next().value);
-            attempts={count:0,until:current+60000};
-            loginAttempts.set(bucket,attempts);
-          }
-          attempts.count++;
-          throw new ApiError(401,'账号或密码不正确。');
+        if(!attempts){
+          if(loginAttempts.size>=maxRateLimitEntries) loginAttempts.delete(loginAttempts.keys().next().value);
+          attempts={count:0,until:current+60000};
+          loginAttempts.set(bucket,attempts);
         }
+        attempts.count++;
+        const user=await store.verify(body.username,body.password);
+        check(user,401,'账号或密码不正确。');
         loginAttempts.delete(bucket);
-        store.logout(sessionToken(req));
-        res.setHeader('Set-Cookie',cookieFor(store.session(user.id),secure));
+        await store.logout(sessionToken(req));
+        res.setHeader('Set-Cookie',cookieFor(await store.session(user.id),secure));
         json(res,200,{user});return;
       }
-      const token=sessionToken(req),user=store.who(token);
+      const token=sessionToken(req),user=await store.who(token);
       check(user,401,'请登录后继续。');
       if(path==='/api/me' && method==='GET'){json(res,200,{user});return;}
-      if(path==='/api/logout' && method==='POST'){await readJSON(req);store.logout(token);res.setHeader('Set-Cookie',cookieFor('',secure,0));json(res,200,{ok:true});return;}
-      if(path==='/api/orders' && method==='GET'){json(res,200,{orders:store.orders(user)});return;}
+      if(path==='/api/logout' && method==='POST'){await readJSON(req);await store.logout(token);res.setHeader('Set-Cookie',cookieFor('',secure,0));json(res,200,{ok:true});return;}
+      if(path==='/api/orders' && method==='GET'){json(res,200,{orders:await store.orders(user)});return;}
       if(path==='/api/orders/demo' && method==='POST'){
         check(demo && user.role==='customer',403,'此账号无法创建演示订单。');
         await readJSON(req);
         const id='O-'+randomUUID().slice(0,12);
-        store.addOrder(id,user.id,'烟台红富士苹果',10,6800,new Date().toISOString());
-        json(res,201,{order:store.order(id)});return;
+        check(await store.addOrder(id,user.id,'烟台红富士苹果',10,6800,new Date().toISOString()),409,'订单编号冲突，请重试。');
+        json(res,201,{order:await store.order(id)});return;
       }
       if(path==='/api/tickets'){
-        if(method==='GET'){json(res,200,{tickets:store.list(user)});return;}
+        if(method==='GET'){json(res,200,{tickets:await store.list(user)});return;}
         if(method==='POST'){
           const body=await readJSON(req);
           const ticket=await locked('create:'+user.id+':'+String(body.orderId),()=>createTicket(store,user,body));
@@ -121,7 +120,7 @@ export async function createApp(options={}) {
       }
       const target=path.match(/^\/api\/tickets\/([A-Za-z0-9-]+)(?:\/(supplement|decision|confirm))?$/);
       if(target){
-        if(!target[2] && method==='GET'){json(res,200,{ticket:getTicket(store,user,target[1])});return;}
+        if(!target[2] && method==='GET'){json(res,200,{ticket:await getTicket(store,user,target[1])});return;}
         if(target[2] && method==='POST'){
           const body=await readJSON(req);
           const ticket=await locked('ticket:'+target[1],()=>changeTicket(store,user,target[1],target[2],body));
@@ -130,7 +129,7 @@ export async function createApp(options={}) {
       }
       const evidence=path.match(/^\/api\/evidence\/([A-Za-z0-9-]+)$/);
       if(evidence && method==='GET'){
-        const photo=store.photo(evidence[1]);
+        const photo=await store.photo(evidence[1]);
         check(photo && (user.role==='merchant' || user.id===photo.userId),404,'未找到凭证。');
         res.writeHead(200,{'content-type':photo.mime,'cache-control':'private, no-store'});res.end(Buffer.from(photo.bytes));return;
       }
@@ -150,9 +149,12 @@ export async function startServer(options={}) {
   const port=options.port??Number(process.env.PORT||3210);
   const host=options.host??(process.env.HOST||'127.0.0.1');
   try {await new Promise((ok,fail)=>{server.once('error',fail);server.listen(port,host,ok);});}
-  catch(err){app.close();throw err;}
+  catch(err){await app.close();throw err;}
   return {url:'http://'+(host.includes(':')?'['+host+']':host)+':'+server.address().port,
-    close:()=>new Promise((ok,fail)=>server.close(err=>{app.close();err?fail(err):ok();}))};
+    close:async()=>{
+      try { await new Promise((ok,fail)=>server.close(err=>err?fail(err):ok())); }
+      finally { await app.close(); }
+    }};
 }
 if(process.argv[1] && pathToFileURL(resolve(process.argv[1])).href===import.meta.url) {
   const app=await startServer();

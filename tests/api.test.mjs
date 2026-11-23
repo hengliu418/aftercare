@@ -1,9 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { startServer } from '../server.mjs';
+import { testDatabase } from '../test-database.mjs';
 
 // HTTP integration runs offline even on developer machines configured with a model key.
 process.env.AGENT_MODE = 'rules';
@@ -11,10 +12,12 @@ const png = {name:'到货照片.png', dataUrl:'data:image/png;base64,iVBORw0KGgo
 
 async function fixture(t) {
   const dataDir = await mkdtemp(join(tmpdir(), 'aftercare-api-'));
-  const options = {port:0, host:'127.0.0.1', dataDir, demo:true};
+  const database = await testDatabase(t);
+  const options = {port:0, host:'127.0.0.1', dataDir, database, demo:true};
   let app = await startServer(options);
   const restart = async () => { await app.close(); app = await startServer(options); };
   t.after(async () => { await app.close(); await rm(dataDir, {recursive:true,force:true}); });
+  assert.ok(!(await readdir(dataDir)).some(name=>name.startsWith('aftercare.sqlite')), 'MySQL 模式不应创建 SQLite 文件');
   const call = async (path, cookie, body) => {
     const headers = {};
     if (cookie) headers.cookie = cookie;
@@ -63,7 +66,9 @@ test('缺料追问、补料复核、商家决定与顾客结案可以在重启�
   assert.equal(ticket.evidence.length,1);
   assert.ok(['clear','blurry','uncertain'].includes(ticket.evidence[0].quality.label));
   assert.equal(typeof ticket.evidence[0].quality.score,'number');
-  assert.equal((await call(ticket.evidence[0].url,shop)).code,200);
+  const evidence=await call(ticket.evidence[0].url,shop);
+  assert.equal(evidence.code,200);
+  assert.deepEqual(Buffer.from(evidence.value),sampleImage);
   assert.equal(ticket.analysis.amountCents,Math.floor(ticket.order.totalCents*3/ticket.order.quantity));
   assert.ok(ticket.analysis.citations.length);
   const decision=await call(path+'/decision',shop,{version:ticket.version,outcome:'approve',amountCents:ticket.analysis.amountCents,note:'根据破损数量核准部分退款。'});
@@ -127,4 +132,16 @@ test('同一反代后的顾客输错口令仅限制该顾客，商家仍可正�
   assert.equal(separateCustomer.code,200);
   const separateMerchant=await call('/api/login',null,{username:'merchant',password:'DemoShop2026!'});
   assert.equal(separateMerchant.code,200);
+});
+
+test('使用两个 MySQL 库时登录会话和新建订单保持隔离',async t=>{
+  const first=await fixture(t);
+  const second=await fixture(t);
+  const created=await first.call('/api/orders/demo',first.buyer,{});
+  assert.equal(created.code,201);
+  const orderId=created.value.order.id;
+  assert.equal((await second.call('/api/me',first.buyer)).code,401);
+  const peerOrders=await second.call('/api/orders',second.buyer);
+  assert.equal(peerOrders.code,200);
+  assert.ok(peerOrders.value.orders.every(order=>order.id!==orderId));
 });
